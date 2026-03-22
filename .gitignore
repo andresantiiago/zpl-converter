@@ -1,0 +1,4 @@
+*.txt
+*.pdf
+.venv
+.DS_Store
