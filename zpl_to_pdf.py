@@ -21,6 +21,7 @@ import re
 import argparse
 from pathlib import Path
 import requests
+from datetime import datetime
 
 # URL with index (for PNG, single label): include {index}
 # URL without index (for PDF, all labels): omit {index} — per Labelary API section 6.2
@@ -57,45 +58,49 @@ def detect_label_size(labels: list[str], dpmm: int) -> tuple[float, float]:
     return 4.0, 6.0
 
 
-def parse_zpl_labels(file_path: str) -> tuple[str, list[str]]:
+def parse_zpl_labels(file_path: str) -> list[str]:
     """
-    Parse the input file and extract:
-    - preamble: any ZPL commands before the first ^XA (e.g. ~DGR graphic definitions)
-    - labels: list of individual ^XA...^XZ label blocks
+    Parse the input file and extract individual label blocks.
+    A "block" includes the label itself (^XA...^XZ) plus any preceding
+    commands (like ~DGR graphic definitions) found before it.
 
-    The preamble must be sent with every API request so that resources
-    (e.g. stored graphics) are available when rendering each chunk.
+    This ensures that each label in a chunk brings its own required
+    resources (e.g. stored graphics) to the Labelary API.
     """
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # Extract preamble: everything before the first ^XA
-    first_xa = re.search(r"\^XA", content, re.IGNORECASE)
-    preamble = content[: first_xa.start()].strip() if first_xa else ""
+    # Find all ^XA...^XZ blocks and their positions
+    matches = list(re.finditer(r"\^XA.*?\^XZ", content, re.IGNORECASE | re.DOTALL))
 
-    # Find all labels delimited by ^XA ... ^XZ (case-insensitive)
-    all_labels = re.findall(r"\^XA.*?\^XZ", content, re.IGNORECASE | re.DOTALL)
-
-    if not all_labels:
+    if not matches:
         print(f"[WARNING] No ZPL labels found in '{file_path}'.")
         print("          Make sure each label is delimited by ^XA ... ^XZ")
+        return []
 
-    # Filter out "image delete" labels (^ID command).
-    # These labels erase stored graphics (e.g. ~DGR) from printer memory and
-    # produce no visual output. Including them mid-chunk causes the shared graphic
-    # from the preamble to be deleted after the first label, leaving all subsequent
-    # labels blank. They are safe to skip because the graphic is managed by the preamble.
+    # Filter out "image delete" labels (^ID command) as they produce no output.
+    # In files where each label is preceded by its own ~DGR, including these
+    # ^ID blocks mid-chunk would delete the graphic needed for the PDF rendering.
     ID_ONLY_PATTERN = re.compile(r"^\^XA\s*(\^ID[^\^]*\^FS\s*)+\^XZ$", re.IGNORECASE)
-    labels = [l.strip() for l in all_labels if not ID_ONLY_PATTERN.match(l.strip())]
 
-    skipped = len(all_labels) - len(labels)
+    label_blocks = []
+    last_end = 0
+
+    for m in matches:
+        # Each block is everything from end of last match to end of current match
+        full_block = content[last_end : m.end()].strip()
+        body = m.group(0).strip()
+
+        if not ID_ONLY_PATTERN.match(body):
+            label_blocks.append(full_block)
+
+        last_end = m.end()
+
+    skipped = len(matches) - len(label_blocks)
     if skipped:
-        print(f"[INFO] Skipped {skipped} image-delete label(s) (^ID commands with no visual output).")
+        print(f"[INFO] Skipped {skipped} image-delete label(s) (^ID commands).")
 
-    if preamble:
-        print(f"[INFO] Found preamble ({len(preamble)} chars) — will be included with every chunk.")
-
-    return preamble, labels
+    return label_blocks
 
 
 def chunk_labels(labels: list[str], chunk_size: int = MAX_LABELS_PER_PDF) -> list[list[str]]:
@@ -104,25 +109,17 @@ def chunk_labels(labels: list[str], chunk_size: int = MAX_LABELS_PER_PDF) -> lis
 
 
 def convert_chunk_to_pdf(
-    labels: list[str],
+    label_blocks: list[str],
     dpmm: int,
     width: float,
     height: float,
-    preamble: str = "",
     timeout: int = 60,
 ) -> bytes:
     """
     Send a chunk of ZPL labels to the Labelary API and get back a PDF.
-    The labels are concatenated into a single ZPL payload.
-    An optional preamble (e.g. ~DGR graphic definitions) is prepended.
-    The `index` parameter is 0 to return all pages as a single multi-page PDF.
-    Uses multipart/form-data (recommended by Labelary for binary/raw ZPL).
+    Each label_block contains the label body plus its specific resource commands.
     """
-    parts = []
-    if preamble:
-        parts.append(preamble)
-    parts.extend(labels)
-    zpl_payload = "\n".join(parts)
+    zpl_payload = "\n".join(label_blocks)
     # Omit the index from the URL when requesting PDF.
     # Per Labelary API section 6.2: omitting the index returns ALL labels in the ZPL
     # as a single multi-page PDF. Using "/0/" only returns the first label.
@@ -206,38 +203,38 @@ def main():
     os.makedirs(args.output, exist_ok=True)
 
     print(f"[INFO] Reading ZPL labels from: {args.input_file}")
-    preamble, labels = parse_zpl_labels(args.input_file)
+    label_blocks = parse_zpl_labels(args.input_file)
 
-    if not labels:
-        print("[ERROR] No labels to convert. Exiting.")
+    if not label_blocks:
+        print("[ERROR] No label blocks found to convert. Exiting.")
         sys.exit(1)
 
-    print(f"[INFO] Found {len(labels)} label(s).")
+    print(f"[INFO] Found {len(label_blocks)} real label(s).")
 
     # Use user-supplied dimensions, or auto-detect from ZPL if defaults weren't changed
     width = args.width
     height = args.height
     auto_detect = (width == 4.0 and height == 6.0)
     if auto_detect:
-        detected_w, detected_h = detect_label_size(labels, args.dpmm)
+        detected_w, detected_h = detect_label_size(label_blocks, args.dpmm)
         width, height = detected_w, detected_h
 
-    chunks = chunk_labels(labels, MAX_LABELS_PER_PDF)
+    chunks = chunk_labels(label_blocks, MAX_LABELS_PER_PDF)
     print(f"[INFO] Splitting into {len(chunks)} PDF file(s) (max {MAX_LABELS_PER_PDF} labels each).")
 
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     for i, chunk in enumerate(chunks, start=1):
-        output_filename = f"{args.prefix}_{i}.pdf"
+        output_filename = f"{args.prefix}_{i}_{timestamp}.pdf"
         output_path = os.path.join(args.output, output_filename)
 
         print(f"[INFO] Converting chunk {i}/{len(chunks)} ({len(chunk)} label(s)) -> {output_path} ...")
 
         try:
             pdf_content = convert_chunk_to_pdf(
-                labels=chunk,
+                label_blocks=chunk,
                 dpmm=args.dpmm,
                 width=width,
                 height=height,
-                preamble=preamble,
             )
             save_pdf(pdf_content, output_path)
             print(f"[OK]   Saved: {output_path}")
