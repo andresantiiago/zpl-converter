@@ -20,8 +20,8 @@ import os
 import re
 import argparse
 from pathlib import Path
-import requests
 from datetime import datetime
+import requests
 
 # URL with index (for PNG, single label): include {index}
 # URL without index (for PDF, all labels): omit {index} — per Labelary API section 6.2
@@ -52,7 +52,10 @@ def detect_label_size(labels: list[str], dpmm: int) -> tuple[float, float]:
         height_dots = int(ll_match.group(1))
         width_in = round(width_dots / dpmm / 25.4, 2)
         height_in = round(height_dots / dpmm / 25.4, 2)
-        print(f"[INFO] Auto-detected label size: {_fmt(width_in)}x{_fmt(height_in)} inches ({dpmm} dpmm)")
+        print(
+            f"[INFO] Auto-detected label size: {_fmt(width_in)}x{_fmt(height_in)} "
+            f"inches ({dpmm} dpmm)"
+        )
         return width_in, height_in
 
     return 4.0, 6.0
@@ -81,7 +84,7 @@ def parse_zpl_labels(file_path: str) -> list[str]:
     # Filter out "image delete" labels (^ID command) as they produce no output.
     # In files where each label is preceded by its own ~DGR, including these
     # ^ID blocks mid-chunk would delete the graphic needed for the PDF rendering.
-    ID_ONLY_PATTERN = re.compile(r"^\^XA\s*(\^ID[^\^]*\^FS\s*)+\^XZ$", re.IGNORECASE)
+    id_only_pattern = re.compile(r"^\^XA\s*(\^ID[^\^]*\^FS\s*)+\^XZ$", re.IGNORECASE)
 
     label_blocks = []
     last_end = 0
@@ -91,7 +94,7 @@ def parse_zpl_labels(file_path: str) -> list[str]:
         full_block = content[last_end : m.end()].strip()
         body = m.group(0).strip()
 
-        if not ID_ONLY_PATTERN.match(body):
+        if not id_only_pattern.match(body):
             label_blocks.append(full_block)
 
         last_end = m.end()
@@ -140,15 +143,17 @@ def convert_chunk_to_pdf(
             timeout=timeout,
         )
         response.raise_for_status()
-    except requests.exceptions.Timeout:
-        raise RuntimeError(f"Request timed out after {timeout}s while calling Labelary API.")
+    except requests.exceptions.Timeout as e:
+        raise RuntimeError(
+            f"Request timed out after {timeout}s while calling Labelary API."
+        ) from e
     except requests.exceptions.HTTPError as e:
         body = response.text[:500] if response.text else "(no body)"
         raise RuntimeError(
             f"Labelary API returned HTTP {response.status_code}: {e}\nBody: {body}"
-        )
+        ) from e
     except requests.exceptions.RequestException as e:
-        raise RuntimeError(f"Network error while calling Labelary API: {e}")
+        raise RuntimeError(f"Network error while calling Labelary API: {e}") from e
 
     return response.content
 
@@ -160,6 +165,7 @@ def save_pdf(content: bytes, output_path: str) -> None:
 
 
 def main():
+    """Main execution entry point for the ZPL to PDF converter."""
     parser = argparse.ArgumentParser(
         description="Convert a TXT file of ZPL labels to PDF files (max 16 labels per PDF)."
     )
@@ -214,20 +220,25 @@ def main():
     # Use user-supplied dimensions, or auto-detect from ZPL if defaults weren't changed
     width = args.width
     height = args.height
-    auto_detect = (width == 4.0 and height == 6.0)
-    if auto_detect:
+    if width == 4.0 and height == 6.0:
         detected_w, detected_h = detect_label_size(label_blocks, args.dpmm)
         width, height = detected_w, detected_h
 
     chunks = chunk_labels(label_blocks, MAX_LABELS_PER_PDF)
-    print(f"[INFO] Splitting into {len(chunks)} PDF file(s) (max {MAX_LABELS_PER_PDF} labels each).")
+    print(
+        f"[INFO] Splitting into {len(chunks)} PDF file(s) "
+        f"(max {MAX_LABELS_PER_PDF} labels each)."
+    )
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     for i, chunk in enumerate(chunks, start=1):
         output_filename = f"{args.prefix}_{i}_{timestamp}.pdf"
         output_path = os.path.join(args.output, output_filename)
 
-        print(f"[INFO] Converting chunk {i}/{len(chunks)} ({len(chunk)} label(s)) -> {output_path} ...")
+        print(
+            f"[INFO] Converting chunk {i}/{len(chunks)} ({len(chunk)} label(s)) "
+            f"-> {output_path} ..."
+        )
 
         try:
             pdf_content = convert_chunk_to_pdf(
