@@ -1,29 +1,31 @@
 # ZPL to PDF Converter
 
-Ferramenta em Python para converter etiquetas em formato **ZPL (Zebra Programming Language)** em documentos **PDF**, utilizando a API do [Labelary](https://labelary.com/).
+🇺🇸 English | [🇧🇷 Português](README.pt.md)
 
-## Funcionalidades
+Python tool to convert **ZPL (Zebra Programming Language)** labels into **PDF** documents, using the [Labelary](https://labelary.com/) API.
 
-- **Conversão Automática**: Transforma arquivos `.txt` contendo códigos ZPL em PDFs prontos para impressão.
-- **Divisão Inteligente**: Gera arquivos PDF com no máximo 16 etiquetas cada (configurável no código) para melhor organização.
-- **Detecção de Tamanho**: Tenta detectar automaticamente a largura e altura da etiqueta a partir dos comandos `^PW` e `^LL` presentes no ZPL.
-- **Suporte a Densidade (DPMM)**: Permite configurar a densidade da impressora (8 dpmm, 12 dpmm, etc.).
-- **Organização de Arquivos**: Salva os PDFs no diretório de Downloads por padrão, com data e hora no nome do arquivo para evitar conflitos.
+## Features
 
-## Pré-requisitos
+- **Automatic Conversion**: Turns `.txt` files containing ZPL code into print-ready PDFs.
+- **Smart Splitting**: Generates PDF files with a maximum of 16 labels each (configurable in the code) for better organization.
+- **Size Detection**: Attempts to automatically detect label width and height from the `^PW` and `^LL` commands present in the ZPL.
+- **Density Support (DPMM)**: Lets you configure the printer density (8 dpmm, 12 dpmm, etc.).
+- **File Organization**: Saves PDFs to the Downloads folder by default, with a timestamp in the filename to avoid conflicts.
 
-Antes de começar, você precisará ter o **Python 3** instalado em sua máquina e a biblioteca `requests`.
-Testado com: Python **3.13.2** e requests **2.32.5**
+## Prerequisites
 
-### Instalação das dependências
+Before you begin, you'll need **Python 3** installed and the `requests` library.
+Tested with: Python **3.13.2** and requests **2.32.5**
 
-Você pode instalar as dependências necessárias via pip:
+### Installing dependencies
+
+You can install the required dependencies via pip:
 
 ```bash
 pip install requests
 ```
 
-Ou, se estiver usando um ambiente virtual:
+Or, if you're using a virtual environment:
 
 ```bash
 python3 -m venv .venv
@@ -31,48 +33,55 @@ source .venv/bin/activate
 pip3 install requests
 ```
 
-## Como Usar
+## Usage
 
-Para converter um arquivo, basta executar o script passando o caminho do arquivo `.txt` como argumento:
+To convert a file, just run the script passing the path to the `.txt` file as an argument:
 
 ```bash
-python3 zpl_to_pdf.py etiquetas.txt
+python3 zpl_to_pdf.py labels.txt
 ```
 
-### Opções de Linha de Comando
+### Command Line Options
 
-O script suporta diversas opções para customizar a saída:
+The script supports several options to customize the output:
 
-| Opção | Descrição | Padrão |
+| Option | Description | Default |
 | :--- | :--- | :--- |
-| `input_file` | Caminho para o arquivo `.txt` com os códigos ZPL. | (Obrigatório) |
-| `--dpmm` | Densidade da impressora em pontos por mm. | `8` |
-| `--width` | Largura da etiqueta em polegadas (ex: 4.0). | `4.0` |
-| `--height` | Altura da etiqueta em polegadas (ex: 6.0). | `6.0` |
-| `--output` | Diretório de saída para os arquivos PDF. | `~/Downloads` |
-| `--prefix` | Prefixo para o nome dos arquivos gerados. | `labels` |
+| `input_file` | Path to the `.txt` file with the ZPL codes. | (Required) |
+| `--dpmm` | Printer density in dots per mm. | `8` |
+| `--width` | Label width in inches (e.g. 4.0). | `4.0` |
+| `--height` | Label height in inches (e.g. 6.0). | `6.0` |
+| `--output` | Output directory for the PDF files. | `~/Downloads` |
+| `--prefix` | Prefix for the generated filenames. | `labels` |
+| `--print` | Printer name (CUPS, macOS/Linux) to automatically print the PDFs after conversion. | (None) |
 
-### Exemplos
+### Examples
 
-1. **Conversão Simples**:
+1. **Simple conversion**:
    ```bash
-   python3 zpl_to_pdf.py minhas_etiquetas.txt
+   python3 zpl_to_pdf.py my_labels.txt
    ```
 
-2. **Definindo tamanho e densidade específicos**:
+2. **Setting a specific size and density**:
    ```bash
    python3 zpl_to_pdf.py zpl.txt --width 4 --height 2 --dpmm 12
    ```
 
-3. **Salvando em uma pasta específica**:
+3. **Saving to a specific folder**:
    ```bash
-   python3 zpl_to_pdf.py zpl.txt --output ./etiquetas_finalizadas --prefix pedido_123
+   python3 zpl_to_pdf.py zpl.txt --output ./final_labels --prefix order_123
    ```
 
-## ⚙️ Como funciona
+## 📲 macOS Shortcut
 
-O script lê o arquivo de entrada, extrai os blocos de etiquetas delimitados por `^XA` e `^XZ`, e os envia para a API pública do **Labelary**. Ele também trata definições de gráficos (como comandos `~DG`) que possam estar presentes antes de cada etiqueta, garantindo que o PDF seja renderizado corretamente com todas as imagens e fontes necessárias.
+To make everyday use easier, there's a [Shortcut](https://www.icloud.com/shortcuts/8c12d8d356ee49d68ec75870b2830aa9) that runs the script automatically.
+
+It's recommended to add it to the **Dock/taskbar** — that way you can just drag a `.zpl` file onto the shortcut icon to convert it (and print it, if configured) without opening the terminal.
+
+## ⚙️ How it works
+
+The script reads the input file, extracts label blocks delimited by `^XA` and `^XZ`, and sends them to the public **Labelary** API. It also handles graphic definitions (such as `~DG` commands) that may appear before each label, ensuring the PDF is rendered correctly with all required images and fonts.
 
 ---
 
-Desenvolvido para facilitar a visualização e impressão de etiquetas térmicas sem a necessidade de uma impressora Zebra conectada.
+Built to make it easy to preview and print thermal labels without needing a Zebra printer connected.
