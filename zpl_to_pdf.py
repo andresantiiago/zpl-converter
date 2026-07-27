@@ -13,12 +13,14 @@ Options:
     --height    Label height in inches (default: 6)
     --output    Output directory (default: current directory)
     --prefix    Output filename prefix (default: labels)
+    --print     Printer name (CUPS, macOS/Linux) to auto-print generated PDFs
 """
 
 import sys
 import os
 import re
 import argparse
+import subprocess
 from pathlib import Path
 from datetime import datetime
 import requests
@@ -164,6 +166,23 @@ def save_pdf(content: bytes, output_path: str) -> None:
         f.write(content)
 
 
+def print_pdf(path: str, printer: str) -> None:
+    """Send a PDF to a printer via CUPS `lp` (macOS/Linux)."""
+    try:
+        subprocess.run(
+            ["lp", "-d", printer, path],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(f"Falha ao imprimir '{path}' em '{printer}': {e.stderr.strip()}") from e
+    except FileNotFoundError as e:
+        raise RuntimeError(
+            "Comando 'lp' não encontrado. É necessário CUPS instalado (padrão em macOS/Linux)."
+        ) from e
+
+
 def main():
     """Main execution entry point for the ZPL to PDF converter."""
     parser = argparse.ArgumentParser(
@@ -197,6 +216,12 @@ def main():
         "--prefix",
         default="labels",
         help="Prefix for output PDF filenames (default: labels)",
+    )
+    parser.add_argument(
+        "--print",
+        dest="printer",
+        default=None,
+        help="Nome da impressora (CUPS, macOS/Linux) para imprimir os PDFs automaticamente após a conversão",
     )
     args = parser.parse_args()
 
@@ -249,6 +274,11 @@ def main():
             )
             save_pdf(pdf_content, output_path)
             print(f"[OK]   Saved: {output_path}")
+
+            if args.printer:
+                print(f"[INFO] Enviando para impressora '{args.printer}'...")
+                print_pdf(output_path, args.printer)
+                print(f"[OK]   Impresso: {output_path}")
         except RuntimeError as e:
             print(f"[ERROR] Failed to convert chunk {i}: {e}")
             sys.exit(1)
