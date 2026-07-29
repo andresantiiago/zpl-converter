@@ -4,19 +4,21 @@ ZPL to PDF Converter
 Reads a .txt file containing ZPL label codes and converts them to PDF files.
 Each output PDF will contain a maximum of 16 labels.
 
+The defaults target a Tomate thermal printer loaded with 100x150 mm labels.
+
 Usage:
     python3 zpl_to_pdf.py <input_file.txt> [options]
     python3 zpl_to_pdf.py --zip <archive.zip> [options]
 
 Options:
     --dpmm      Printer density in dots per mm (default: 8)
-    --width     Label width in inches (default: 4)
-    --height    Label height in inches (default: 6)
-    --output    Output directory (default: current directory)
+    --width     Label width in inches (default: 3.94 = 100 mm)
+    --height    Label height in inches (default: 5.91 = 150 mm)
+    --output    Output directory (default: ~/Downloads)
     --prefix    Output filename prefix (default: labels)
     --print     Printer name (CUPS, macOS/Linux) to auto-print generated PDFs
     --zip       ZIP archive with the ZPL .txt (and optional ready-made page*.pdf)
-    --print-all Also print the page*.pdf files that come inside the ZIP
+    --print-all Also print the page*.pdf inside the ZIP (needs --print and --zip)
 """
 
 import sys
@@ -425,7 +427,8 @@ def main():
         "--print-all",
         dest="print_all",
         action="store_true",
-        help="Imprime também os PDFs page*.pdf que já vêm prontos no .zip (requer --print)",
+        help="Imprime também os PDFs page*.pdf que já vêm prontos no .zip "
+        "(requer --print e --zip)",
     )
     args = parser.parse_args()
 
