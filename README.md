@@ -47,13 +47,15 @@ The script supports several options to customize the output:
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
-| `input_file` | Path to the `.txt` file with the ZPL codes. | (Required) |
+| `input_file` | Path to the `.txt` file with the ZPL codes. | (Required, unless `--zip`) |
 | `--dpmm` | Printer density in dots per mm. | `8` |
-| `--width` | Label width in inches (e.g. 4.0). | `4.0` |
-| `--height` | Label height in inches (e.g. 6.0). | `6.0` |
+| `--width` | Label width in inches. | `3.94` (100 mm) |
+| `--height` | Label height in inches. | `5.91` (150 mm) |
 | `--output` | Output directory for the PDF files. | `~/Downloads` |
 | `--prefix` | Prefix for the generated filenames. | `labels` |
 | `--print` | Printer name (CUPS, macOS/Linux) to automatically print the PDFs after conversion. | (None) |
+| `--zip` | `.zip` archive containing the ZPL `.txt` (and optional ready-made `page*.pdf`). Replaces `input_file`. | (None) |
+| `--print-all` | Also print the `page*.pdf` files bundled in the `.zip`. Requires `--print`. | `false` |
 
 ### Examples
 
@@ -71,6 +73,35 @@ The script supports several options to customize the output:
    ```bash
    python3 zpl_to_pdf.py zpl.txt --output ./final_labels --prefix order_123
    ```
+
+4. **Straight from a `.zip`** (marketplace export with the ZPL `.txt` inside):
+   ```bash
+   python3 zpl_to_pdf.py --zip order.zip
+   ```
+
+5. **From a `.zip`, printing everything** (the converted labels *and* the ready-made `page*.pdf` in the archive):
+   ```bash
+   python3 zpl_to_pdf.py --zip order.zip --print Zebra_ZD220 --print-all
+   ```
+
+## 📦 ZIP mode
+
+`--zip` extracts the archive, converts every ZPL `.txt` it finds, and pulls out any ready-made `page*.pdf` bundled with it. When everything succeeds, the `.zip` and the extracted files are deleted.
+
+The rule for what survives is simple: **a PDF is only deleted if it was printed.**
+
+- **Without `--print`**: both the converted PDF and the archive's `page*.pdf` stay in `--output`.
+- **With `--print`**: the converted PDFs are printed and removed. The archive's `page*.pdf` is only printed (and removed) if you also pass `--print-all`; otherwise it is kept in `--output`.
+
+## 📐 Paper size
+
+Everything targets the same **100 × 150 mm** label stock:
+
+- Labels are generated at `3.94 × 5.91 in` (= 100 × 150 mm), which is what the script asks the Labelary API for. `^PW`/`^LL` in the ZPL still override it when present.
+- Every print job carries `-o media=Custom.100x150mm`, so CUPS does not fall back to the queue's default paper.
+- The archive's `page*.pdf` is an A4 landscape sheet, so it is printed rotated (`orientation-requested=4`) and scaled down (`fit-to-page`) onto the label. ZPL labels are already label-sized and print portrait, unscaled.
+
+Extra `.txt` files in the archive that contain no ZPL (a product list, macOS `__MACOSX` metadata) are skipped with a notice. If something fails, the `.zip` is kept so you can retry.
 
 ## 📲 macOS Shortcut
 

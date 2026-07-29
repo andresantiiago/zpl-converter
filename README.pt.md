@@ -47,13 +47,15 @@ O script suporta diversas opções para customizar a saída:
 
 | Opção | Descrição | Padrão |
 | :--- | :--- | :--- |
-| `input_file` | Caminho para o arquivo `.txt` com os códigos ZPL. | (Obrigatório) |
+| `input_file` | Caminho para o arquivo `.txt` com os códigos ZPL. | (Obrigatório, exceto com `--zip`) |
 | `--dpmm` | Densidade da impressora em pontos por mm. | `8` |
-| `--width` | Largura da etiqueta em polegadas (ex: 4.0). | `4.0` |
-| `--height` | Altura da etiqueta em polegadas (ex: 6.0). | `6.0` |
+| `--width` | Largura da etiqueta em polegadas. | `3.94` (100 mm) |
+| `--height` | Altura da etiqueta em polegadas. | `5.91` (150 mm) |
 | `--output` | Diretório de saída para os arquivos PDF. | `~/Downloads` |
 | `--prefix` | Prefixo para o nome dos arquivos gerados. | `labels` |
 | `--print` | Nome da impressora (CUPS, macOS/Linux) para imprimir os PDFs automaticamente após a conversão. | (Nenhum) |
+| `--zip` | Arquivo `.zip` contendo o `.txt` com o ZPL (e, opcionalmente, PDFs `page*.pdf` já prontos). Substitui o `input_file`. | (Nenhum) |
+| `--print-all` | Imprime também os `page*.pdf` que vêm dentro do `.zip`. Requer `--print`. | `false` |
 
 ### Exemplos
 
@@ -71,6 +73,35 @@ O script suporta diversas opções para customizar a saída:
    ```bash
    python3 zpl_to_pdf.py zpl.txt --output ./etiquetas_finalizadas --prefix pedido_123
    ```
+
+4. **Direto do `.zip`** (aquele que o marketplace entrega com o `.txt` do ZPL dentro):
+   ```bash
+   python3 zpl_to_pdf.py --zip pedido.zip
+   ```
+
+5. **Do `.zip`, imprimindo tudo** (as etiquetas convertidas *e* os `page*.pdf` que já vêm prontos):
+   ```bash
+   python3 zpl_to_pdf.py --zip pedido.zip --print Zebra_ZD220 --print-all
+   ```
+
+## 📦 Modo ZIP
+
+O `--zip` extrai o arquivo, converte todos os `.txt` com ZPL que encontrar e retira de dentro dele os `page*.pdf` já prontos. Dando tudo certo, o `.zip` e os arquivos extraídos são apagados.
+
+A regra do que sobra é simples: **só é apagado o PDF que foi impresso.**
+
+- **Sem `--print`**: ficam em `--output` tanto o PDF convertido quanto o `page*.pdf` que veio no `.zip`.
+- **Com `--print`**: os PDFs convertidos são impressos e apagados. O `page*.pdf` do `.zip` só é impresso (e apagado) se você passar também `--print-all`; caso contrário ele fica em `--output`.
+
+## 📐 Tamanho do papel
+
+Tudo é feito para a mesma etiqueta de **100 × 150 mm**:
+
+- As etiquetas são geradas em `3.94 × 5.91 pol` (= 100 × 150 mm), que é o que o script pede à API do Labelary. `^PW`/`^LL` no ZPL ainda têm prioridade quando existem.
+- Todo job de impressão leva `-o media=Custom.100x150mm`, para o CUPS não cair no papel padrão da fila.
+- O `page*.pdf` do `.zip` é uma folha A4 deitada, então vai rotacionado (`orientation-requested=4`) e reduzido (`fit-to-page`) para caber na etiqueta. As etiquetas ZPL já saem no tamanho certo e são impressas na vertical, sem redução.
+
+Arquivos `.txt` extras dentro do `.zip` que não tenham ZPL (uma lista de produtos, os metadados `__MACOSX` do macOS) são ignorados com um aviso. Se algo falhar, o `.zip` é preservado para você tentar de novo.
 
 ## 📲 Atalho para macOS
 
