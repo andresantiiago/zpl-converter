@@ -1,4 +1,6 @@
+# *.txt ignora os arquivos de ZPL de entrada, mas requirements.txt é do projeto
 *.txt
+!requirements.txt
 *.pdf
 .venv
 .DS_Store

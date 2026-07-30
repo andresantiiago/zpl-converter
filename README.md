@@ -23,10 +23,10 @@ Tested with: Python **3.13.2** and **3.14.3**, requests **2.32.5**
 
 ### Installing dependencies
 
-You can install the required dependencies via pip:
+Install from `requirements.txt`, which pins the version this project is tested against:
 
 ```bash
-pip install requests
+pip install -r requirements.txt
 ```
 
 Or, if you're using a virtual environment:
@@ -34,7 +34,7 @@ Or, if you're using a virtual environment:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip3 install requests
+pip3 install -r requirements.txt
 ```
 
 ## Usage
